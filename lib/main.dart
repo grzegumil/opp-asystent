@@ -99,6 +99,36 @@ class _HomePageState extends State<HomePage> {
                 value: t.sayExit,
                 onChanged: t.setSayExit,
               ),
+              const SizedBox(height: 8),
+              _section('Głos'),
+              if (t.voices.isEmpty)
+                const Text('Brak listy głosów – używany jest domyślny głos telefonu.',
+                    style: TextStyle(color: Colors.white54))
+              else
+                DropdownButton<String>(
+                  isExpanded: true,
+                  value: t.voiceName,
+                  hint: const Text('Domyślny głos telefonu'),
+                  items: [
+                    for (final v in t.voices)
+                      DropdownMenuItem(
+                        value: v['name'],
+                        child: Text(_voiceLabel(v['name']!)),
+                      ),
+                  ],
+                  onChanged: (n) {
+                    if (n != null) t.setVoiceByName(n);
+                  },
+                ),
+              Text('Szybkość mowy: ${(t.speechRate * 100).round()}%'),
+              Slider(
+                value: t.speechRate,
+                min: 0.3,
+                max: 0.8,
+                divisions: 10,
+                onChanged: t.setSpeechRate,
+                onChangeEnd: (_) => t.voice.say('Połowa odcinka. Jest dobrze.'),
+              ),
               const SizedBox(height: 16),
               _section('Lista odcinków'),
               Text(t.data == null
@@ -143,6 +173,13 @@ class _HomePageState extends State<HomePage> {
         );
       },
     );
+  }
+
+  String _voiceLabel(String name) {
+    final n = name.toLowerCase();
+    if (n.contains('network')) return '$name  (internet, lepsza jakość)';
+    if (n.contains('local')) return '$name  (offline)';
+    return name;
   }
 
   Widget _section(String title) => Padding(

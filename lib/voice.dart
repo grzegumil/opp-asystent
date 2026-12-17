@@ -19,6 +19,36 @@ class Voice {
     }
   }
 
+  /// Polskie głosy dostępne w telefonie: [{name, locale}].
+  Future<List<Map<String, String>>> polishVoices() async {
+    try {
+      final raw = await _tts.getVoices;
+      final out = <Map<String, String>>[];
+      for (final v in (raw as List? ?? const [])) {
+        final m = Map<String, dynamic>.from(v as Map);
+        final locale = (m['locale'] ?? '').toString();
+        if (!locale.toLowerCase().startsWith('pl')) continue;
+        out.add({'name': (m['name'] ?? '').toString(), 'locale': locale});
+      }
+      out.sort((a, b) => a['name']!.compareTo(b['name']!));
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> setVoice(String name, String locale) async {
+    try {
+      await _tts.setVoice({'name': name, 'locale': locale});
+    } catch (_) {}
+  }
+
+  Future<void> setRate(double rate) async {
+    try {
+      await _tts.setSpeechRate(rate);
+    } catch (_) {}
+  }
+
   void say(String text) {
     _queue.add(text);
     _pump();

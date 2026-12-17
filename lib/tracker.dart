@@ -27,6 +27,9 @@ class Tracker extends ChangeNotifier {
   double? accuracyM;
   double marginKmh = 3;
   bool sayExit = true;
+  double speechRate = 0.5;
+  String? voiceName;
+  List<Map<String, String>> voices = const [];
 
   bool get simulating => _simTimer != null;
   EngineStatus get status => (_simEngine ?? engine).status;
@@ -36,6 +39,16 @@ class Tracker extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     marginKmh = prefs.getDouble('margin') ?? 3;
     sayExit = prefs.getBool('sayExit') ?? true;
+    speechRate = prefs.getDouble('rate') ?? 0.5;
+    await voice.setRate(speechRate);
+    voices = await voice.polishVoices();
+    voiceName = prefs.getString('voice');
+    final chosen = voices.where((v) => v['name'] == voiceName);
+    if (chosen.isNotEmpty) {
+      await voice.setVoice(chosen.first['name']!, chosen.first['locale']!);
+    } else {
+      voiceName = null;
+    }
     try {
       data = await store.load();
       engine = SectionEngine(data!.sections,
@@ -58,6 +71,22 @@ class Tracker extends ChangeNotifier {
     engine.sayExit = v;
     notifyListeners();
     (await SharedPreferences.getInstance()).setBool('sayExit', v);
+  }
+
+  Future<void> setVoiceByName(String name) async {
+    final v = voices.firstWhere((x) => x['name'] == name);
+    voiceName = name;
+    await voice.setVoice(v['name']!, v['locale']!);
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setString('voice', name);
+    voice.say('Odcinkowy pomiar prędkości. Ograniczenie do 120.');
+  }
+
+  Future<void> setSpeechRate(double r) async {
+    speechRate = r;
+    await voice.setRate(r);
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setDouble('rate', r);
   }
 
   Future<void> updateData() async {
