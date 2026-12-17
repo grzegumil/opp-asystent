@@ -154,7 +154,7 @@ def build(rel_json, roads_json):
         name = tags.get("name") or tags.get("description")
         if not name:
             ref = rinfo[2]
-            name = f"{ref} – odcinkowy pomiar" if ref else "Odcinkowy pomiar prędkości"
+            name = f"{ref}, odcinkowy pomiar" if ref else "Odcinkowy pomiar prędkości"
         sec = {
             "id": f"osm-{rid}",
             "name": name,
@@ -196,13 +196,13 @@ def main():
         print(f"Relacji: {n_rel}")
         from_ids = set()
         for r in rel_json["elements"]:
-            if r["type"] == "relation" and not parse_speed(r.get("tags", {}).get("maxspeed")):
+            if r["type"] == "relation":  # także dla numeru drogi w nazwie
                 for m in r.get("members", []):
                     if m["role"] == "from" and m["type"] == "node":
                         from_ids.add(m["ref"])
         roads_json = {"elements": []}
         ids = sorted(from_ids)
-        print(f"Pobieram drogi przy {len(ids)} bramkach bez limitu w relacji…")
+        print(f"Pobieram drogi przy {len(ids)} bramkach…")
         for i in range(0, len(ids), 40):
             chunk = ids[i:i + 40]
             try:
