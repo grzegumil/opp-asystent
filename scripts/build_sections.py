@@ -70,7 +70,11 @@ def overpass(query):
                     url, data=data,
                     headers={"User-Agent": "opp-asystent-build/0.1"})
                 with urllib.request.urlopen(req, timeout=360) as r:
-                    return json.loads(r.read().decode("utf-8"))
+                    raw = r.read().decode("utf-8", "replace")
+                try:
+                    return json.loads(raw)
+                except ValueError:
+                    raise RuntimeError("odpowiedź nie-JSON: " + re.sub(r"\s+", " ", raw)[:300])
             except Exception as e:  # noqa: BLE001
                 last = e
                 print(f"  Overpass {url} próba {attempt + 1}: {e}", file=sys.stderr)
@@ -188,16 +192,25 @@ def main():
     else:
         print("Pobieram relacje odcinkowych pomiarów z OSM…")
         rel_json = overpass(Q_RELATIONS)
+        n_rel = sum(1 for e in rel_json["elements"] if e["type"] == "relation")
+        print(f"Relacji: {n_rel}")
         from_ids = set()
         for r in rel_json["elements"]:
-            if r["type"] == "relation":
+            if r["type"] == "relation" and not parse_speed(r.get("tags", {}).get("maxspeed")):
                 for m in r.get("members", []):
                     if m["role"] == "from" and m["type"] == "node":
                         from_ids.add(m["ref"])
-        roads_json = None
-        if from_ids:
-            print(f"Pobieram drogi przy {len(from_ids)} bramkach…")
-            roads_json = overpass(Q_ROADS.format(ids=",".join(map(str, sorted(from_ids)))))
+        roads_json = {"elements": []}
+        ids = sorted(from_ids)
+        print(f"Pobieram drogi przy {len(ids)} bramkach bez limitu w relacji…")
+        for i in range(0, len(ids), 40):
+            chunk = ids[i:i + 40]
+            try:
+                part = overpass(Q_ROADS.format(ids=",".join(map(str, chunk))))
+                roads_json["elements"] += part.get("elements", [])
+            except RuntimeError as e:
+                print(f"  porcja {i // 40 + 1}: pominięta ({e})", file=sys.stderr)
+            time.sleep(2)
 
     sections, skipped, guessed, total = build(rel_json, roads_json)
     sections, n_manual = merge_manual(sections)
