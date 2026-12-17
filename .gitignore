@@ -8,3 +8,4 @@ android/
 ios/
 *.iml
 .idea/
+__pycache__/

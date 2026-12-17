@@ -92,6 +92,14 @@ def parse_speed(v):
     return int(m.group(1)) if m else None
 
 
+def nice_ref(ref):
+    """'11;78' -> 'DK 11/78', 'S7' -> 'S7', 'A4;S7' -> 'A4/S7'."""
+    parts = [p.strip() for p in ref.replace(",", ";").split(";") if p.strip()]
+    if parts and all(p.isdigit() for p in parts):
+        return "DK " + "/".join(parts)
+    return "/".join(parts)
+
+
 def road_info(roads_json):
     """{node_id: (limit or None, highway, ref)} z wyniku zapytania Q_ROADS."""
     info, cur, ways = {}, None, []
@@ -154,7 +162,7 @@ def build(rel_json, roads_json):
         name = tags.get("name") or tags.get("description")
         if not name:
             ref = rinfo[2]
-            name = f"{ref}, odcinkowy pomiar" if ref else "Odcinkowy pomiar prędkości"
+            name = f"{nice_ref(ref)}, odcinkowy pomiar" if ref else "Odcinkowy pomiar prędkości"
         sec = {
             "id": f"osm-{rid}",
             "name": name,
@@ -213,6 +221,24 @@ def main():
             time.sleep(2)
 
     sections, skipped, guessed, total = build(rel_json, roads_json)
+
+    # Zapasowe serwery Overpass bywają nieaktualne. Jeśli wynik jest wyraźnie
+    # mniejszy niż poprzednia lista, nie kasujemy odcinków - zostawiamy brakujące.
+    kept_old = 0
+    try:
+        prev = json.load(open(OUT, encoding="utf-8")).get("sections", [])
+    except Exception:  # noqa: BLE001
+        prev = []
+    prev_osm = [p for p in prev if str(p.get("id", "")).startswith("osm-")]
+    if prev_osm and len(sections) < 0.95 * len(prev_osm):
+        have = {s["id"] for s in sections}
+        for p in prev_osm:
+            if p["id"] not in have:
+                sections.append(p)
+                kept_old += 1
+        print(f"UWAGA: serwer zwrócił mniej odcinków ({total} relacji), "
+              f"zachowano {kept_old} z poprzedniej listy.")
+
     sections, n_manual = merge_manual(sections)
     sections.sort(key=lambda s: s["name"])
 
@@ -237,6 +263,7 @@ def main():
         f"- relacji w OSM: {total}",
         f"- odcinków w aplikacji: {len(sections)} (w tym ręcznych: {n_manual})",
         f"- pominiętych: {len(skipped)}",
+        f"- zachowanych z poprzedniej listy (nieaktualny serwer): {kept_old}",
         f"- ze zgadniętym limitem: {len(guessed)}", "",
     ]
     if guessed:
