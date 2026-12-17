@@ -50,13 +50,17 @@ int? avgIn(String s) {
 void main() {
   group('odległości', () {
     test('odmiana', () {
-      expect(sayDistance(800), '800 metrów');
-      expect(sayDistance(1000), '1 kilometr');
-      expect(sayDistance(2000), '2 kilometry');
-      expect(sayDistance(5000), '5 kilometrów');
-      expect(sayDistance(4200), '4,2 kilometra');
-      expect(sayDistance(12000), '12 kilometrów');
-      expect(sayDistance(22000), '22 kilometry');
+      expect(sayDistance(800), 'osiemset metrów');
+      expect(sayDistance(1000), 'jeden kilometr');
+      expect(sayDistance(2000), 'dwa kilometry');
+      expect(sayDistance(4000), 'cztery kilometry');
+      expect(sayDistance(5000), 'pięć kilometrów');
+      expect(sayDistance(4200), 'cztery przecinek dwa kilometra');
+      expect(sayDistance(12000), 'dwanaście kilometrów');
+      expect(sayDistance(22000), 'dwadzieścia dwa kilometry');
+      expect(numberWords(124), 'sto dwadzieścia cztery');
+      expect(numberWords(140), 'sto czterdzieści');
+      expect(numberWords(300), 'trzysta');
     });
   });
 

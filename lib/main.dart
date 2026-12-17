@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'engine/phrases.dart' show sayDistance;
+import 'engine/phrases.dart' show showDistance;
 import 'tracker.dart';
 
 void main() {
@@ -229,7 +229,7 @@ class _StatusCard extends StatelessWidget {
               ]),
             ]),
             const SizedBox(height: 8),
-            Text('Zostało: ${sayDistance(st.remainingM)}',
+            Text('Zostało: ${showDistance(st.remainingM)}',
                 style: const TextStyle(fontSize: 18)),
             if (st.maxKmh != null && st.maxKmh! < s.limitKmh)
               Text('Do końca maks. ${st.maxKmh!.floor()} km/h',

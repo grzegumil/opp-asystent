@@ -7,24 +7,63 @@ String _plural(int n, String one, String few, String many) {
   return many;
 }
 
-/// "800 metrów", "1 kilometr", "3 kilometry", "4,2 kilometra", "12 kilometrów".
+const _ones = [
+  'zero', 'jeden', 'dwa', 'trzy', 'cztery', 'pięć', 'sześć', 'siedem',
+  'osiem', 'dziewięć', 'dziesięć', 'jedenaście', 'dwanaście', 'trzynaście',
+  'czternaście', 'piętnaście', 'szesnaście', 'siedemnaście', 'osiemnaście',
+  'dziewiętnaście'
+];
+const _tens = [
+  '', '', 'dwadzieścia', 'trzydzieści', 'czterdzieści', 'pięćdziesiąt',
+  'sześćdziesiąt', 'siedemdziesiąt', 'osiemdziesiąt', 'dziewięćdziesiąt'
+];
+const _hundreds = [
+  '', 'sto', 'dwieście', 'trzysta', 'czterysta', 'pięćset', 'sześćset',
+  'siedemset', 'osiemset', 'dziewięćset'
+];
+
+/// Liczba 0..999 słownie (mianownik), np. 124 -> "sto dwadzieścia cztery".
+String numberWords(int n) {
+  if (n < 0 || n > 999) return '$n';
+  if (n < 20) return _ones[n];
+  final parts = <String>[];
+  if (n >= 100) parts.add(_hundreds[n ~/ 100]);
+  final r = n % 100;
+  if (r >= 20) {
+    parts.add(_tens[r ~/ 10]);
+    if (r % 10 != 0) parts.add(_ones[r % 10]);
+  } else if (r > 0) {
+    parts.add(_ones[r]);
+  }
+  return parts.join(' ');
+}
+
+/// Odległość słownie, żeby syntezator nie odmieniał cyfr po swojemu:
+/// "osiemset metrów", "jeden kilometr", "cztery kilometry",
+/// "cztery przecinek dwa kilometra", "dwanaście kilometrów".
 String sayDistance(double meters) {
   if (meters < 950) {
     final m = ((meters / 100).round() * 100).clamp(100, 900);
-    return '$m metrów';
+    return '${numberWords(m)} metrów';
   }
   final tenths = (meters / 100).round(); // dziesiąte części km
+  final km = tenths ~/ 10;
   if (tenths % 10 == 0) {
-    final km = tenths ~/ 10;
-    return '$km ${_plural(km, 'kilometr', 'kilometry', 'kilometrów')}';
+    return '${numberWords(km)} ${_plural(km, 'kilometr', 'kilometry', 'kilometrów')}';
   }
-  final txt = '${tenths ~/ 10},${tenths % 10}';
-  return '$txt kilometra';
+  return '${numberWords(km)} przecinek ${numberWords(tenths % 10)} kilometra';
+}
+
+/// Krótki zapis do ekranu: "800 m", "4,2 km".
+String showDistance(double meters) {
+  if (meters < 950) return '${((meters / 100).round() * 100).clamp(100, 900)} m';
+  final tenths = (meters / 100).round();
+  return '${tenths ~/ 10},${tenths % 10} km';
 }
 
 String phraseEnter(int limit, double lengthM) =>
     'Odcinkowy pomiar prędkości. Ograniczenie do $limit. '
-    'Długość ${sayDistance(lengthM)}.';
+    'Długość: ${sayDistance(lengthM)}.';
 
 String phraseHalfway({
   required double remainingM,
