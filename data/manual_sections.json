@@ -1,0 +1,5 @@
+{
+  "_opis": "Ręczne poprawki. 'sections' dodaje/nadpisuje odcinki (ten sam id nadpisuje dane z OSM), 'disable' wyłącza odcinki po id. Format: id, name, limit, start [lat, lon], end [lat, lon], opcjonalnie length_m (oficjalna długość w metrach).",
+  "disable": [],
+  "sections": []
+}
