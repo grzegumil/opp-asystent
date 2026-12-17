@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'engine/phrases.dart' show showDistance;
+import 'history_page.dart';
 import 'tracker.dart';
 
 void main() {
@@ -54,7 +55,19 @@ class _HomePageState extends State<HomePage> {
       builder: (context, _) {
         final t = tracker;
         return Scaffold(
-          appBar: AppBar(title: const Text('OPP Asystent')),
+          appBar: AppBar(
+            title: const Text('OPP Asystent'),
+            actions: [
+              IconButton(
+                tooltip: 'Historia',
+                icon: const Icon(Icons.history),
+                onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => HistoryPage(store: t.history))),
+              ),
+            ],
+          ),
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -101,25 +114,26 @@ class _HomePageState extends State<HomePage> {
               ),
               const SizedBox(height: 8),
               _section('Głos'),
-              if (t.voices.isEmpty)
-                const Text('Brak listy głosów – używany jest domyślny głos telefonu.',
+              if (t.voice.options.isEmpty)
+                const Text('Używany jest domyślny głos telefonu.',
                     style: TextStyle(color: Colors.white54))
-              else
-                DropdownButton<String>(
-                  isExpanded: true,
-                  value: t.voiceName,
-                  hint: const Text('Domyślny głos telefonu'),
-                  items: [
-                    for (final v in t.voices)
-                      DropdownMenuItem(
-                        value: v['name'],
-                        child: Text(_voiceLabel(v['name']!)),
-                      ),
+              else ...[
+                SegmentedButton<String>(
+                  segments: [
+                    for (final o in t.voice.options)
+                      ButtonSegment(value: o.id, label: Text(o.label)),
                   ],
-                  onChanged: (n) {
-                    if (n != null) t.setVoiceByName(n);
-                  },
+                  selected: {t.voice.selected?.id ?? t.voice.options.first.id},
+                  onSelectionChanged: (v) => t.selectVoice(v.first),
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  'Lepszy głos z internetu, bez zasięgu automatycznie offline.'
+                  '${t.voice.modeLabel.isEmpty ? '' : ' Teraz: ${t.voice.modeLabel}.'}',
+                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+              ],
+              const SizedBox(height: 8),
               Text('Szybkość mowy: ${(t.speechRate * 100).round()}%'),
               Slider(
                 value: t.speechRate,
@@ -127,7 +141,8 @@ class _HomePageState extends State<HomePage> {
                 max: 0.8,
                 divisions: 10,
                 onChanged: t.setSpeechRate,
-                onChangeEnd: (_) => t.voice.say('Połowa odcinka. Jest dobrze.'),
+                onChangeEnd: (_) => t.voice.say(
+                    'Połowa odcinka. Do końca: dwa kilometry. Średnia: sto szesnaście. Jest dobrze.'),
               ),
               const SizedBox(height: 16),
               _section('Lista odcinków'),
@@ -146,7 +161,7 @@ class _HomePageState extends State<HomePage> {
               Wrap(spacing: 8, runSpacing: 8, children: [
                 OutlinedButton(
                   onPressed: () => t.voice.say(
-                      'Test głosu. Odcinkowy pomiar prędkości. Ograniczenie do 120.'),
+                      'Odcinkowy pomiar prędkości. Limit: sto dwadzieścia. Długość: cztery i pół kilometra.'),
                   child: const Text('Test głosu'),
                 ),
                 OutlinedButton(
@@ -173,13 +188,6 @@ class _HomePageState extends State<HomePage> {
         );
       },
     );
-  }
-
-  String _voiceLabel(String name) {
-    final n = name.toLowerCase();
-    if (n.contains('network')) return '$name  (internet, lepsza jakość)';
-    if (n.contains('local')) return '$name  (offline)';
-    return name;
   }
 
   Widget _section(String title) => Padding(

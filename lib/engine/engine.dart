@@ -17,6 +17,23 @@ class Fix {
   const Fix(this.pos, this.time, {this.speedMs = -1, this.accuracyM = 10});
 }
 
+enum EventKind { enter, halfway, warning, exit }
+
+/// Zdarzenie na odcinku: tekst do wypowiedzenia + liczby (do historii i testów).
+class EngineEvent {
+  final EventKind kind;
+  final Section section;
+  final String text;
+  final int? avgKmh;
+  final int? maxKmh;
+  final bool speak;
+  final DateTime? enteredAt;
+  const EngineEvent(this.kind, this.section, this.text,
+      {this.avgKmh, this.maxKmh, this.speak = true, this.enteredAt});
+  @override
+  String toString() => text;
+}
+
 /// Stan do pokazania na ekranie.
 class EngineStatus {
   final Section? section;
@@ -85,9 +102,9 @@ class SectionEngine {
     status = const EngineStatus();
   }
 
-  /// Przetwarza odczyt GPS. Zwraca listę komunikatów do wypowiedzenia.
-  List<String> update(Fix f) {
-    final say = <String>[];
+  /// Przetwarza odczyt GPS. Zwraca zdarzenia (komunikaty do wypowiedzenia).
+  List<EngineEvent> update(Fix f) {
+    final say = <EngineEvent>[];
     final prev = _prev;
 
     // Odrzucamy bardzo niedokładne odczyty.
@@ -150,7 +167,7 @@ class SectionEngine {
   DateTime _interp(DateTime a, DateTime b, double t) =>
       a.add(Duration(milliseconds: (b.difference(a).inMilliseconds * t).round()));
 
-  void _checkEnter(Fix prev, Fix f, List<String> say) {
+  void _checkEnter(Fix prev, Fix f, List<EngineEvent> say) {
     final moved = distanceM(prev.pos, f.pos);
     if (moved < 5) return;
     final heading = bearingDeg(prev.pos, f.pos);
@@ -166,25 +183,26 @@ class SectionEngine {
       final a = _Active(s, tEnter, moved * (1 - hit.t));
       _active = a;
       _cooldown[s.id] = f.time;
-      say.add(phraseEnter(s.limitKmh, s.lengthM));
+      say.add(EngineEvent(EventKind.enter, s, phraseEnter(s.limitKmh, s.lengthM)));
       _evaluate(a, f, say, silent: true);
       return;
     }
   }
 
-  void _finish(_Active a, DateTime tEnd, List<String> say) {
+  void _finish(_Active a, DateTime tEnd, List<EngineEvent> say) {
     final secs = tEnd.difference(a.tEnter).inMilliseconds / 1000.0;
-    if (secs > 1 && sayExit) {
+    if (secs > 1) {
       final dist = a.s.lengthExact ? a.s.lengthM : a.travelledM;
-      final avg = dist / secs * 3.6;
-      say.add(phraseExit(avg.round(), a.s.limitKmh));
+      final avg = (dist / secs * 3.6).round();
+      say.add(EngineEvent(EventKind.exit, a.s, phraseExit(avg, a.s.limitKmh),
+          avgKmh: avg, speak: sayExit, enteredAt: a.tEnter));
     }
     _cooldown[a.s.id] = tEnd;
     _active = null;
   }
 
   /// Liczy średnią, prognozę i budżet czasu; ewentualnie dodaje komunikaty.
-  void _evaluate(_Active a, Fix f, List<String> say, {bool silent = false}) {
+  void _evaluate(_Active a, Fix f, List<EngineEvent> say, {bool silent = false}) {
     final s = a.s;
     final elapsed = f.time.difference(a.tEnter).inMilliseconds / 1000.0;
     // Pozostały dystans: przy pewnej długości z licznika, w przeciwnym razie
@@ -223,8 +241,9 @@ class SectionEngine {
     // Połowa odcinka.
     if (!a.halfwaySaid && a.travelledM >= totalM / 2) {
       a.halfwaySaid = true;
-      say.add(phraseHalfway(
-          remainingM: remaining, avgKmh: avgInt, advice: advice));
+      say.add(EngineEvent(EventKind.halfway, s,
+          phraseHalfway(remainingM: remaining, avgKmh: avgInt, advice: advice),
+          avgKmh: avgInt, maxKmh: advice.maxKmh));
       if (over) {
         a.lastWarn = f.time;
         a.warnArmed = false;
@@ -239,7 +258,9 @@ class SectionEngine {
       final canRepeat =
           a.lastWarn == null || f.time.difference(a.lastWarn!) >= warnRepeat;
       if (enoughData && remaining > 200 && (a.warnArmed || canRepeat)) {
-        say.add(phraseWarning(avgKmh: avgInt, advice: advice));
+        say.add(EngineEvent(EventKind.warning, s,
+            phraseWarning(avgKmh: avgInt, advice: advice),
+            avgKmh: avgInt, maxKmh: advice.maxKmh));
         a.lastWarn = f.time;
         a.warnArmed = false;
       }

@@ -51,6 +51,9 @@ String sayDistance(double meters) {
   if (tenths % 10 == 0) {
     return '${numberWords(km)} ${_plural(km, 'kilometr', 'kilometry', 'kilometrów')}';
   }
+  if (tenths % 10 == 5) {
+    return km == 1 ? 'półtora kilometra' : '${numberWords(km)} i pół kilometra';
+  }
   return '${numberWords(km)} przecinek ${numberWords(tenths % 10)} kilometra';
 }
 
@@ -61,25 +64,31 @@ String showDistance(double meters) {
   return '${tenths ~/ 10},${tenths % 10} km';
 }
 
+// Zasada: każda liczba jest wypowiadana słownie, w mianowniku, po etykiecie
+// z dwukropkiem ("Limit: sto dwadzieścia."). Dzięki temu syntezator nie musi
+// niczego odmieniać i każdy komunikat brzmi poprawnie.
+
+/// Prędkość słownie, np. 120 -> "sto dwadzieścia".
+String saySpeed(int kmh) => numberWords(kmh);
+
 String phraseEnter(int limit, double lengthM) =>
-    'Odcinkowy pomiar prędkości. Ograniczenie do $limit. '
+    'Odcinkowy pomiar prędkości. Limit: ${saySpeed(limit)}. '
     'Długość: ${sayDistance(lengthM)}.';
 
 String phraseHalfway({
   required double remainingM,
   required int avgKmh,
   required Advice advice,
-}) {
-  return 'Połowa odcinka. Zostało ${sayDistance(remainingM)}. '
-      'Średnia $avgKmh. ${advice.text}';
-}
+}) =>
+    'Połowa odcinka. Do końca: ${sayDistance(remainingM)}. '
+    'Średnia: ${saySpeed(avgKmh)}. ${advice.text}';
 
 String phraseWarning({required int avgKmh, required Advice advice}) =>
-    'Uwaga. Średnia $avgKmh. ${advice.text}';
+    'Uwaga, za szybko. Średnia: ${saySpeed(avgKmh)}. ${advice.text}';
 
-String phraseExit(int avgKmh, int limit) => avgKmh <= limit
-    ? 'Koniec odcinka. Średnia $avgKmh. W porządku.'
-    : 'Koniec odcinka. Średnia $avgKmh.';
+String phraseExit(int avgKmh, int limit) =>
+    'Koniec odcinka. Średnia: ${saySpeed(avgKmh)}. '
+    '${avgKmh <= limit ? 'W porządku.' : 'Powyżej limitu.'}';
 
 /// Rada co do dalszej jazdy.
 class Advice {
@@ -94,9 +103,9 @@ class Advice {
       case AdviceKind.hold:
         return 'Utrzymaj tempo, nie przyspieszaj.';
       case AdviceKind.slowTo:
-        return 'Zwolnij, do końca jedź maksymalnie $maxKmh.';
+        return 'Zwolnij. Do końca jedź maksymalnie ${saySpeed(maxKmh ?? 0)}.';
       case AdviceKind.tooHigh:
-        return 'Zwolnij, średnia jest za wysoka.';
+        return 'Zwolnij. Średnia jest za wysoka.';
     }
   }
 }
